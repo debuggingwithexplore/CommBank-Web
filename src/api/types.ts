@@ -18,6 +18,8 @@ export interface Application {
 }
 
 export interface Goal {
+  icon?: string | null
+  userId?: string
   id: string
   name: string
   targetAmount: number

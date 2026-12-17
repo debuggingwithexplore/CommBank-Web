@@ -3,6 +3,10 @@ import { faDollarSign, IconDefinition } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { MaterialUiPickersDate } from '@material-ui/pickers/typings/date'
 import 'date-fns'
+import 'emoji-mart/css/emoji-mart.css'
+import { Picker, EmojiData } from 'emoji-mart'
+import GoalIcon from './GoalIcon'
+import { TransparentButton } from '../../components/TransparentButton'
 import React, { useEffect, useState } from 'react'
 import styled from 'styled-components'
 import { updateGoal as updateGoalApi } from '../../../api/lib'
@@ -17,6 +21,10 @@ export function GoalManager(props: Props) {
   const dispatch = useAppDispatch()
 
   const goal = useAppSelector(selectGoalsMap)[props.goal.id]
+
+  const [emojiPickerIsOpen, setEmojiPickerIsOpen] = useState(false)
+  const [savingIcon, setSavingIcon] = useState(false)
+  const [iconError, setIconError] = useState<string | null>(null)
 
   const [name, setName] = useState<string | null>(null)
   const [targetDate, setTargetDate] = useState<Date | null>(null)
@@ -41,7 +49,7 @@ export function GoalManager(props: Props) {
     const nextName = event.target.value
     setName(nextName)
     const updatedGoal: Goal = {
-      ...props.goal,
+      ...goal,
       name: nextName,
     }
     dispatch(updateGoalRedux(updatedGoal))
@@ -52,7 +60,7 @@ export function GoalManager(props: Props) {
     const nextTargetAmount = parseFloat(event.target.value)
     setTargetAmount(nextTargetAmount)
     const updatedGoal: Goal = {
-      ...props.goal,
+      ...goal,
       name: name ?? props.goal.name,
       targetDate: targetDate ?? props.goal.targetDate,
       targetAmount: nextTargetAmount,
@@ -65,7 +73,7 @@ export function GoalManager(props: Props) {
     if (date != null) {
       setTargetDate(date)
       const updatedGoal: Goal = {
-        ...props.goal,
+        ...goal,
         name: name ?? props.goal.name,
         targetDate: date ?? props.goal.targetDate,
         targetAmount: targetAmount ?? props.goal.targetAmount,
@@ -75,8 +83,42 @@ export function GoalManager(props: Props) {
     }
   }
 
+  const addIconOnClick = (event: React.MouseEvent) => {
+    event.stopPropagation()
+    setEmojiPickerIsOpen(true)
+    setIconError(null)
+  }
+
+  const pickEmojiOnClick = async (emoji: EmojiData) => {
+    if (savingIcon || !('native' in emoji) || typeof emoji.native !== 'string') return
+    setSavingIcon(true)
+    setIconError(null)
+    const updatedGoal: Goal = { ...goal, icon: emoji.native }
+    const saved = await updateGoalApi(goal.id, updatedGoal)
+    setSavingIcon(false)
+    if (saved) {
+      dispatch(updateGoalRedux(updatedGoal))
+      setEmojiPickerIsOpen(false)
+    } else {
+      setIconError('Could not save the icon. Please try again.')
+    }
+  }
+
   return (
     <GoalManagerContainer>
+      {goal.icon ? (
+        <GoalIcon icon={goal.icon} onClick={addIconOnClick} />
+      ) : (
+        <TransparentButton onClick={addIconOnClick}>Add icon</TransparentButton>
+      )}
+      {emojiPickerIsOpen && (
+        <div onClick={event => event.stopPropagation()}>
+          <Picker onSelect={pickEmojiOnClick} />
+          <button type="button" onClick={() => setEmojiPickerIsOpen(false)}>Close</button>
+          {savingIcon && <span>Saving...</span>}
+          {iconError && <p role="alert">{iconError}</p>}
+        </div>
+      )}
       <NameInput value={name ?? ''} onChange={updateNameOnChange} />
 
       <Group>
